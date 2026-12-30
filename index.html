@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanoTasarım — Okul Panosu Planlayıcı</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Canva Tarzı Ana Menü (Dashboard) -->
+  <div class="home-screen" id="homeScreen" hidden>
+    <!-- Sol Sabit Navigasyon -->
+    <aside class="canva-sidebar">
+      <div class="canva-brand">
+        <span class="brand-icon">📌</span>
+        <span class="brand-name">PanoTasarım</span>
+      </div>
+
+      <button id="openCreateModalBtn" class="btn btn-primary canva-create-btn">
+        + Tasarım oluştur
+      </button>
+
+      <nav class="canva-nav">
+        <button class="canva-nav-item active" data-home-view="home">🏠 Ana Sayfa</button>
+        <button class="canva-nav-item" data-home-view="projects">
+          📁 Projeler <span class="nav-badge" id="projectsCountBadge">0</span>
+        </button>
+        <button class="canva-nav-item" data-home-view="templates">🎨 Şablonlar</button>
+        <button class="canva-nav-item" data-home-view="trash">
+          🗑️ Çöp Kutusu <span class="nav-badge" id="trashCountBadge">0</span>
+        </button>
+      </nav>
+
+      <div class="canva-sidebar-footer">
+        <label class="btn btn-secondary full-width">
+          📂 JSON'dan Aç
+          <input type="file" id="homeImportJsonInput" accept=".json,application/json" hidden />
+        </label>
+        <button id="homeDarkModeBtn" class="btn btn-secondary full-width">🌙 Görünüm</button>
+      </div>
+    </aside>
+
+    <!-- Sağ Ana İçerik -->
+    <div class="canva-main">
+      <header class="canva-topbar">
+        <div class="canva-search-wrap">
+          <span>🔍</span>
+          <input type="text" id="homeSearchInput" placeholder="Projelerinde veya şablonlarda ara..." />
+        </div>
+        <button id="emptyTrashBtn" class="btn btn-danger" hidden>🗑️ Çöp Kutusunu Boşalt</button>
+      </header>
+
+      <div class="canva-content">
+        <!-- "Ne tasarlamak istersiniz?" Hızlı Başlatma (Ana Sayfa görünümünde) -->
+        <section class="canva-quick-section" id="canvaQuickSection">
+          <h1>Ne tasarlamak istersiniz?</h1>
+          <div class="canva-quick-row">
+            <button class="canva-quick-btn" data-quick-w="120" data-quick-h="90" data-quick-name="Küçük Sınıf Panosu">
+              <span class="quick-circle" style="background:#e0f2fe;color:#0284c7;">📐</span>
+              <strong>Küçük Pano</strong>
+              <small>120 × 90 cm</small>
+            </button>
+            <button class="canva-quick-btn" data-quick-w="150" data-quick-h="100" data-quick-name="Standart Okul Panosu">
+              <span class="quick-circle" style="background:#dbeafe;color:#2563eb;">📌</span>
+              <strong>Standart Pano</strong>
+              <small>150 × 100 cm</small>
+            </button>
+            <button class="canva-quick-btn" data-quick-w="200" data-quick-h="120" data-quick-name="Büyük Koridor Panosu">
+              <span class="quick-circle" style="background:#dcfce7;color:#16a34a;">🖼️</span>
+              <strong>Büyük Pano</strong>
+              <small>200 × 120 cm</small>
+            </button>
+            <button class="canva-quick-btn" id="quickCustomSizeBtn">
+              <span class="quick-circle" style="background:#f3e8ff;color:#9333ea;">➕</span>
+              <strong>Özel Boyut</strong>
+              <small>En × Boy (cm)</small>
+            </button>
+          </div>
+        </section>
+
+        <!-- Şablonlar Bölümü -->
+        <section class="home-section" id="canvaTemplatesSection">
+          <h2>Okul Panosu Şablonları</h2>
+          <div class="home-templates-grid" id="homeTemplatesGrid"></div>
+        </section>
+
+        <!-- Projeler / Çöp Kutusu Bölümü -->
+        <section class="home-section" id="canvaProjectsSection">
+          <h2 id="canvaProjectsTitle">Son Tasarımlar</h2>
+          <div class="projects-grid" id="projectsGrid"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Editör Ekranı -->
+  <div class="editor-screen" id="editorScreen" hidden>
+  <!-- Üst Menü -->
+  <header class="topbar">
+    <div class="brand">
+      <button id="mobileSidebarBtn" class="btn btn-secondary mobile-only-btn" title="Öğeler Paneli">☰ Öğeler</button>
+      <button id="backHomeBtn" class="btn btn-secondary" title="Ana Menüye Dön">🏠 <span class="hide-sm">Ana Menü</span></button>
+      <input type="text" id="activeProjectNameInput" class="project-name-input" value="Adsız Pano" title="Proje adını düzenle" />
+    </div>
+
+    <div class="topbar-actions">
+      <button id="mobileLayersBtn" class="btn btn-secondary mobile-only-btn" title="Katmanlar">📚 Katmanlar</button>
+      <label class="toggle-label" title="Öğeleri 1 cm ızgaraya ve diğer öğelere hizala">
+        <input type="checkbox" id="snapToggle" checked />
+        <span>Izgara &amp; Hizalama</span>
+      </label>
+
+      <label class="toggle-label" title="Öğeleri pano dışındaki boş alana da yerleştirebilme">
+        <input type="checkbox" id="allowOutsideToggle" checked />
+        <span>Pano Dışı Serbest</span>
+      </label>
+
+      <div class="zoom-controls">
+        <button id="zoomOutBtn" title="Uzaklaştır">−</button>
+        <span id="zoomLabel" title="Sıfırlamak için tıkla">100%</span>
+        <button id="zoomInBtn" title="Yakınlaştır">+</button>
+        <button id="fitScreenBtn" title="Ekrana Sığdır">⛶</button>
+      </div>
+
+      <button id="undoBtn" class="btn btn-secondary" title="Geri Al (Ctrl+Z)">↩️</button>
+      <button id="redoBtn" class="btn btn-secondary" title="İleri Al (Ctrl+Y)">↪️</button>
+      <button id="darkModeBtn" class="btn btn-secondary" title="Karanlık / Aydınlık Mod">🌙</button>
+
+      <button id="shareLinkBtn" class="btn btn-primary" title="Panoyu link olarak kopyala">🔗 Link Paylaş</button>
+      <button id="tasksModalBtn" class="btn btn-secondary" title="Panoyu Görev Dağılımı / To-Do Listesine Çevir">✅ Görevler</button>
+      <button id="exportPngBtn" class="btn btn-secondary" title="Panoyu PNG resim olarak indir">🖼️ PNG</button>
+      <button id="exportJsonBtn" class="btn btn-secondary" title="JSON olarak indir">💾 JSON</button>
+      <label class="btn btn-secondary" title="JSON dosyası yükle">
+        📂 Yükle
+        <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
+      </label>
+      <button id="clearBoardBtn" class="btn btn-danger" title="Panoyu temizle">🗑️</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Sol Panel -->
+    <aside class="sidebar">
+      <section class="panel-section">
+        <h3>Pano Boyutu (cm)</h3>
+        <div class="input-row">
+          <label>
+            Genişlik
+            <input type="number" id="boardWidthInput" value="150" min="30" max="500" />
+          </label>
+          <label>
+            Yükseklik
+            <input type="number" id="boardHeightInput" value="100" min="30" max="400" />
+          </label>
+        </div>
+        <div class="input-row">
+          <label>
+            Pano Dokusu
+            <select id="boardThemeSelect">
+              <option value="cork">Mantar Pano</option>
+              <option value="green">Yeşil Kumaş</option>
+              <option value="blue">Mavi Kumaş</option>
+              <option value="white">Beyaz Tahta</option>
+              <option value="dark">Siyah / Koyu</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h3>Hazır Şablonlar</h3>
+        <div class="template-list">
+          <button class="template-btn" data-template="ataturk">🇹🇷 Atatürk Köşesi</button>
+          <button class="template-btn" data-template="belirli-gunler">📅 Belirli Günler &amp; Haftalar</button>
+          <button class="template-btn" data-template="gazete">📰 Sınıf Gazetesi</button>
+          <button class="template-btn" data-template="bilim">🔬 Bilim &amp; Teknoloji</button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h3>Kağıt &amp; Şablonlar</h3>
+        <div class="palette-grid">
+          <button class="palette-btn" data-type="paper" data-w="21" data-h="29.7" data-label="A4 Dikey" data-color="#ffffff">
+            📄 A4 Dikey<small>21 × 29.7 cm</small>
+          </button>
+          <button class="palette-btn" data-type="paper" data-w="29.7" data-h="21" data-label="A4 Yatay" data-color="#ffffff">
+            📄 A4 Yatay<small>29.7 × 21 cm</small>
+          </button>
+          <button class="palette-btn" data-type="paper" data-w="29.7" data-h="42" data-label="A3 Dikey" data-color="#fef9c3">
+            📃 A3 Dikey<small>29.7 × 42 cm</small>
+          </button>
+          <button class="palette-btn" data-type="paper" data-w="42" data-h="29.7" data-label="A3 Yatay" data-color="#fef9c3">
+            📃 A3 Yatay<small>42 × 29.7 cm</small>
+          </button>
+          <button class="palette-btn" data-type="paper" data-w="14.8" data-h="21" data-label="A5 Dikey" data-color="#e0f2fe">
+            🗒️ A5 Dikey<small>14.8 × 21 cm</small>
+          </button>
+          <button class="palette-btn" data-type="banner" data-w="80" data-h="12" data-label="Başlık Şeridi" data-color="#fee2e2">
+            🎀 Başlık Şeridi<small>80 × 12 cm</small>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h3>Şekiller</h3>
+        <div class="palette-grid">
+          <button class="palette-btn" data-type="circle" data-w="20" data-h="20" data-label="Daire" data-color="#dcfce7">
+            ⚪ Daire<small>20 × 20 cm</small>
+          </button>
+          <button class="palette-btn" data-type="star" data-w="18" data-h="18" data-label="Yıldız" data-color="#fef08a">
+            ⭐ Yıldız<small>18 × 18 cm</small>
+          </button>
+          <button class="palette-btn" data-type="note" data-w="15" data-h="15" data-label="Not Kartı" data-color="#fce7f3">
+            📝 Not Kartı<small>15 × 15 cm</small>
+          </button>
+          <button class="palette-btn" data-type="heart" data-w="18" data-h="18" data-label="Kalp" data-color="#fecdd3">
+            ❤️ Kalp<small>18 × 18 cm</small>
+          </button>
+          <button class="palette-btn" data-type="speech" data-w="26" data-h="18" data-label="Konuşma" data-color="#e0f2fe">
+            💬 Konuşma<small>26 × 18 cm</small>
+          </button>
+          <button class="palette-btn" data-type="arrow" data-w="24" data-h="12" data-label="Ok İşareti" data-color="#fed7aa">
+            ➡️ Ok<small>24 × 12 cm</small>
+          </button>
+          <button class="palette-btn" data-type="hexagon" data-w="20" data-h="20" data-label="Altıgen" data-color="#ddd6fe">
+            ⬡ Altıgen<small>20 × 20 cm</small>
+          </button>
+          <button class="palette-btn" data-type="triangle" data-w="20" data-h="18" data-label="Üçgen" data-color="#bbf7d0">
+            🔺 Üçgen<small>20 × 18 cm</small>
+          </button>
+          <button class="palette-btn" data-type="pennant" data-w="16" data-h="22" data-label="Flama" data-color="#fde68a">
+            🚩 Flama<small>16 × 22 cm</small>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <h3>Özel Boyut Ekle (cm)</h3>
+        <div class="input-row">
+          <input type="number" id="customW" value="25" min="2" max="300" placeholder="En" />
+          <input type="number" id="customH" value="25" min="2" max="300" placeholder="Boy" />
+        </div>
+        <button id="addCustomBtn" class="btn btn-primary full-width">+ Özel Öğe Ekle</button>
+      </section>
+
+      <section class="panel-section info-box">
+        <strong>Kısayollar &amp; Kontroller:</strong>
+        <ul>
+          <li><b>Ctrl + Tekerlek:</b> Yakınlaştır / Uzaklaştır</li>
+          <li><b>Space + Sürükle / Orta Tuş:</b> Kanvasta Gezin</li>
+          <li><b>Çift Tık:</b> Yazı Düzenle &bull; <b>Köşe Tutamacı:</b> Boyutlandır</li>
+          <li><b>L:</b> Kilitle / Aç &bull; <b>R:</b> Döndür &bull; <b>Del:</b> Sil</li>
+          <li><b>Ctrl+C / V / D:</b> Kopyala / Yapıştır / Çoğalt</li>
+          <li><b>Ctrl+Z / Y:</b> Geri / İleri Al</li>
+        </ul>
+      </section>
+    </aside>
+
+    <!-- Orta Pano Alanı (Pan & Zoom Viewport) -->
+    <main class="canvas-area" id="canvasArea">
+      <div class="board-dimensions" id="boardDimensionsLabel">150 × 100 cm</div>
+      <div class="align-bar" id="alignBar" hidden>
+        <button data-align="left" title="Seçili öğeleri en soldakine hizala">⬅️ Sola</button>
+        <button data-align="centerX" title="Seçili öğeleri yatay eksende ortala">↔️ Yatay Ortala</button>
+        <button data-align="right" title="Seçili öğeleri en sağdakine hizala">➡️ Sağa</button>
+        <span class="align-sep"></span>
+        <button data-align="top" title="Seçili öğeleri en üsttekine hizala">⬆️ Üste</button>
+        <button data-align="centerY" title="Seçili öğeleri dikey eksende ortala">↕️ Dikey Ortala</button>
+        <button data-align="bottom" title="Seçili öğeleri en alttakine hizala">⬇️ Alta</button>
+        <span class="align-sep"></span>
+        <button data-align="distX" title="3 veya daha fazla öğeyi yatayda eşit aralıkla dağıt">⬌ Yatay Dağıt</button>
+        <button data-align="distY" title="3 veya daha fazla öğeyi dikeyde eşit aralıkla dağıt">⬍ Dikey Dağıt</button>
+        <span class="align-sep"></span>
+        <button data-align="boardCenter" title="Seçili öğelerin dizilimini bozmadan panonun ortasına getir">🎯 Panoya Ortala</button>
+      </div>
+      <div class="stage" id="stage">
+        <div class="board theme-cork" id="board">
+          <!-- Öğeler ve hizalama kılavuzları buraya eklenecek -->
+        </div>
+      </div>
+      <div class="marquee-box" id="marqueeBox" hidden></div>
+    </main>
+
+    <!-- Sağ Panel: Katmanlar (Canva Tarzı Layers Modülü) -->
+    <aside class="layers-panel">
+      <div class="layers-header">
+        <h3>Katmanlar</h3>
+        <span class="layers-count" id="layersCount">0</span>
+      </div>
+      <div class="layers-list" id="layersList">
+        <div class="layers-empty">Henüz öğe eklenmedi.</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Sağ Tık Menüsü -->
+  <div class="context-menu" id="contextMenu" hidden>
+    <button data-action="edit-text" class="single-only">✏️ Yazı / Başlık Ekle</button>
+    <button data-action="draw" class="single-only">🎨 Üzerine Çiz</button>
+    <button data-action="upload-photo" class="single-only">🖼️ Fotoğraf Yükle</button>
+    <button data-action="change-color">🎨 Renk Değiştir</button>
+    <hr />
+    <button data-action="toggle-lock">🔒 Kilitle / Kilidi Aç (L)</button>
+    <button data-action="group">📦 Grupla (Ctrl+G)</button>
+    <button data-action="ungroup">📂 Grubu Çöz (Ctrl+Shift+G)</button>
+    <button data-action="rotate">🔄 90° Döndür (R)</button>
+    <button data-action="bring-front">⬆️ Öne Getir</button>
+    <button data-action="duplicate">📋 Çoğalt (Ctrl+D)</button>
+    <hr />
+    <button data-action="delete" class="danger">🗑️ Sil (Del)</button>
+  </div>
+
+  <!-- Gizli Renk & Fotoğraf Inputları -->
+  <input type="color" id="hiddenColorPicker" hidden />
+  <input type="file" id="hiddenPhotoInput" accept="image/*" hidden />
+
+  <!-- Yazı Düzenleme Modalı -->
+  <div class="modal-backdrop" id="textModal" hidden>
+    <div class="modal">
+      <h3>Öğeye Yazı / Not Ekle</h3>
+      <textarea id="itemTextInput" rows="4" placeholder="Örn: İstiklal Marşı, 10 Kasım Köşesi..."></textarea>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeTextModal">İptal</button>
+        <button class="btn btn-primary" id="saveTextBtn">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Çizim Modalı -->
+  <div class="modal-backdrop" id="drawModal" hidden>
+    <div class="modal modal-draw">
+      <h3>Öğe Üzerine Çiz</h3>
+      <div class="draw-toolbar">
+        <label>Renk: <input type="color" id="drawColor" value="#1e293b" /></label>
+        <label>Kalınlık: <input type="range" id="drawSize" min="1" max="20" value="4" /></label>
+        <button class="btn btn-secondary" id="clearDrawBtn">Temizle</button>
+      </div>
+      <div class="draw-canvas-wrap">
+        <canvas id="drawCanvas" width="420" height="300"></canvas>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeDrawModal">İptal</button>
+        <button class="btn btn-primary" id="saveDrawBtn">Çizimi Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- /editorScreen -->
+
+  <!-- Yeni Tasarım Oluştur Modalı -->
+  <div class="modal-backdrop" id="createProjectModal" hidden>
+    <div class="modal">
+      <h3>Yeni Pano Tasarımı</h3>
+      <label class="modal-label">
+        Proje Adı
+        <input type="text" id="newProjectName" placeholder="Örn: 10 Kasım Atatürk Köşesi" />
+      </label>
+      <div class="studio-size-row">
+        <label>Genişlik (cm)<input type="number" id="newProjectW" value="150" min="30" max="500" /></label>
+        <label>Yükseklik (cm)<input type="number" id="newProjectH" value="100" min="30" max="400" /></label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeCreateModalBtn">İptal</button>
+        <button class="btn btn-primary" id="createNewProjectBtn">Oluştur ve Aç</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Görev Dağılımı / To-Do List Modalı -->
+  <div class="modal-backdrop" id="tasksModal" hidden>
+    <div class="modal modal-tasks">
+      <div class="tasks-modal-header">
+        <div>
+          <h3>✅ Pano Görev Dağılımı</h3>
+          <small id="tasksProgressText" class="modal-desc">0 / 0 görev tamamlandı</small>
+        </div>
+        <button class="btn btn-secondary" id="syncTasksFromBoardBtn" title="Panoya yeni eklenen öğeleri listeye aktar">🔄 Panodan Güncelle</button>
+      </div>
+
+      <div class="tasks-progress-bar">
+        <div class="tasks-progress-fill" id="tasksProgressFill" style="width: 0%"></div>
+      </div>
+
+      <div class="tasks-add-row">
+        <input type="text" id="customTaskTitleInput" placeholder="Ekstra görev ekle (örn: Raptiye / bant getir)..." />
+        <input type="text" id="customTaskOwnerInput" placeholder="Kim? (isteğe bağlı)" />
+        <button class="btn btn-primary" id="addCustomTaskBtn">+ Ekle</button>
+      </div>
+
+      <div class="tasks-list" id="tasksList">
+        <!-- Görevler JS ile doldurulacak -->
+      </div>
+
+      <div class="modal-actions tasks-footer-actions">
+        <button class="btn btn-secondary" id="copyTasksWhatsappBtn">💬 WhatsApp İçin Kopyala</button>
+        <button class="btn btn-primary" id="closeTasksModalBtn">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Onay Modalı -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal">
+      <h3 id="confirmModalTitle">Emin misin?</h3>
+      <p id="confirmModalText" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="confirmCancelBtn">Vazgeç</button>
+        <button class="btn btn-danger" id="confirmOkBtn">Evet, Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bildirim (Toast) -->
+  <div class="toast" id="toast" hidden>
+    <span id="toastMsg"></span>
+    <button id="toastUndoBtn" class="toast-undo-btn" hidden>Geri Al</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
