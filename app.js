@@ -2,6 +2,7 @@
 const BASE_PX_PER_CM = 4;
 const LEGACY_STORAGE_KEY = "panotasarim_autosave_v1";
 const PROJECTS_KEY = "panotasarim_projects_v1";
+const CUSTOM_ITEMS_KEY = "panotasarim_custom_items_v1";
 const DARK_MODE_KEY = "panotasarim_dark_mode";
 
 const state = {
@@ -16,6 +17,7 @@ const state = {
   snap: true,
   allowOutside: true,
   items: [], // { id, type, x, y, w, h, color, label, text, photo, drawing, z, locked }
+  connections: [], // { id, fromId, toId }
   tasks: [], // { id, itemId, title, sub, owner, done }
   selectedIds: new Set(),
   nextZ: 1,
@@ -98,6 +100,7 @@ let textModalTargetId = null;
 let drawModalTargetId = null;
 let photoTargetId = null;
 let colorTargetIds = [];
+let pendingConnectFromId = null;
 let spacePressed = false;
 let pendingBoardSnap = null;
 let homeView = "home"; // "home" | "projects" | "templates" | "trash"
@@ -173,6 +176,7 @@ const TEMPLATES = {
 async function init() {
   initDarkMode();
   migrateLegacyProject();
+  renderCustomItemsPalette();
   bindEvents();
   updateHistoryButtons();
 
@@ -188,16 +192,16 @@ async function init() {
 function initDarkMode() {
   const saved = localStorage.getItem(DARK_MODE_KEY) === "1";
   document.body.classList.toggle("dark-mode", saved);
-  const icon = saved ? "☀️" : "🌙";
-  darkModeBtn.textContent = icon;
-  if (homeDarkModeBtn) homeDarkModeBtn.textContent = icon;
+  const label = saved ? "Aydınlık Mod" : "Karanlık Mod";
+  darkModeBtn.textContent = saved ? "Aydınlık" : "Karanlık";
+  if (homeDarkModeBtn) homeDarkModeBtn.textContent = label;
 }
 
 function toggleDarkMode() {
   const isDark = document.body.classList.toggle("dark-mode");
-  const icon = isDark ? "☀️" : "🌙";
-  darkModeBtn.textContent = icon;
-  if (homeDarkModeBtn) homeDarkModeBtn.textContent = icon;
+  const label = isDark ? "Aydınlık Mod" : "Karanlık Mod";
+  darkModeBtn.textContent = isDark ? "Aydınlık" : "Karanlık";
+  if (homeDarkModeBtn) homeDarkModeBtn.textContent = label;
   localStorage.setItem(DARK_MODE_KEY, isDark ? "1" : "0");
 }
 
@@ -264,10 +268,10 @@ function buildMiniPreview(data) {
 function renderHomeTemplates() {
   if (!homeTemplatesGrid) return;
   const meta = {
-    ataturk: { title: "🇹🇷 Atatürk Köşesi", sub: "160 × 100 cm • Koyu Tema" },
-    "belirli-gunler": { title: "📅 Belirli Günler & Haftalar", sub: "150 × 100 cm • Mantar Pano" },
-    gazete: { title: "📰 Sınıf Gazetesi", sub: "160 × 110 cm • Mavi Kumaş" },
-    bilim: { title: "🔬 Bilim & Teknoloji", sub: "150 × 100 cm • Yeşil Kumaş" },
+    ataturk: { title: "Atatürk Köşesi", sub: "160 × 100 cm • Koyu Tema" },
+    "belirli-gunler": { title: "Belirli Günler & Haftalar", sub: "150 × 100 cm • Mantar Pano" },
+    gazete: { title: "Sınıf Gazetesi", sub: "160 × 110 cm • Mavi Kumaş" },
+    bilim: { title: "Bilim & Teknoloji", sub: "150 × 100 cm • Yeşil Kumaş" },
   };
   homeTemplatesGrid.innerHTML = "";
   const q = homeSearchQuery.trim().toLowerCase();
@@ -766,6 +770,7 @@ function syncSelectionClasses() {
   }
   if (alignBar) alignBar.hidden = state.selectedIds.size < 2;
   renderLayers();
+  renderConnections();
 }
 
 function syncItemRect(item) {
@@ -775,10 +780,51 @@ function syncItemRect(item) {
   el.style.top = `${item.y * BASE_PX_PER_CM}px`;
   el.style.width = `${item.w * BASE_PX_PER_CM}px`;
   el.style.height = `${item.h * BASE_PX_PER_CM}px`;
+  el.style.transform = `rotate(${item.angle || 0}deg)`;
   const dynamicFont = Math.max(9, Math.min(28, Math.min(item.w, item.h) * BASE_PX_PER_CM * 0.16));
   el.style.fontSize = `${dynamicFont.toFixed(1)}px`;
   const sizeTag = el.querySelector(".board-item-size");
   if (sizeTag) sizeTag.textContent = `${item.w}×${item.h}`;
+  renderConnections();
+}
+
+function renderConnections() {
+  const svg = document.getElementById("connectionsLayer");
+  if (!svg) return;
+  svg.innerHTML = `
+    <defs>
+      <marker id="connArrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+        <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb" />
+      </marker>
+    </defs>
+  `;
+  for (const conn of state.connections) {
+    const a = state.items.find((i) => i.id === conn.fromId);
+    const b = state.items.find((i) => i.id === conn.toId);
+    if (!a || !b) continue;
+    const x1 = (a.x + a.w / 2) * BASE_PX_PER_CM;
+    const y1 = (a.y + a.h / 2) * BASE_PX_PER_CM;
+    const x2 = (b.x + b.w / 2) * BASE_PX_PER_CM;
+    const y2 = (b.y + b.h / 2) * BASE_PX_PER_CM;
+
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", x1);
+    line.setAttribute("y1", y1);
+    line.setAttribute("x2", x2);
+    line.setAttribute("y2", y2);
+    line.setAttribute("class", "connection-line");
+    line.setAttribute("marker-end", "url(#connArrow)");
+    line.title = "Bağlantıyı silmek için tıkla";
+    line.onclick = (e) => {
+      e.stopPropagation();
+      pushHistory();
+      state.connections = state.connections.filter((c) => c.id !== conn.id);
+      renderConnections();
+      saveToLocalStorage();
+      showToast("Bağlantı silindi.");
+    };
+    svg.appendChild(line);
+  }
 }
 
 function createLayerRow(item) {
@@ -843,8 +889,75 @@ function createLayerRow(item) {
     }
     syncSelectionClasses();
   };
+  row.oncontextmenu = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openLayerContextMenu(e.clientX, e.clientY, item.id);
+  };
   return row;
 }
+
+const layerContextMenu = document.getElementById("layerContextMenu");
+let layerContextTargetId = null;
+
+function openLayerContextMenu(x, y, itemId) {
+  layerContextTargetId = itemId;
+  layerContextMenu.style.left = `${x}px`;
+  layerContextMenu.style.top = `${y}px`;
+  layerContextMenu.hidden = false;
+}
+
+window.addEventListener("click", (e) => {
+  if (!e.target.closest("#layerContextMenu")) {
+    layerContextMenu.hidden = true;
+  }
+});
+
+function focusItemOnBoard(item) {
+  if (!item) return;
+  state.selectedIds = new Set([item.id]);
+  const areaRect = canvasArea.getBoundingClientRect();
+  const cxCm = item.x + item.w / 2;
+  const cyCm = item.y + item.h / 2;
+  state.panX = Math.round(areaRect.width / 2 - cxCm * BASE_PX_PER_CM * state.zoom);
+  state.panY = Math.round(areaRect.height / 2 - cyCm * BASE_PX_PER_CM * state.zoom);
+  applyTransform();
+  syncSelectionClasses();
+}
+
+document.getElementById("layerFindBtn").onclick = () => {
+  layerContextMenu.hidden = true;
+  const item = state.items.find((i) => i.id === layerContextTargetId);
+  focusItemOnBoard(item);
+};
+document.getElementById("layerBringFrontBtn").onclick = () => {
+  layerContextMenu.hidden = true;
+  const item = state.items.find((i) => i.id === layerContextTargetId);
+  if (!item) return;
+  pushHistory();
+  item.z = state.nextZ++;
+  renderBoard();
+  saveToLocalStorage();
+};
+document.getElementById("layerToggleLockBtn").onclick = () => {
+  layerContextMenu.hidden = true;
+  const item = state.items.find((i) => i.id === layerContextTargetId);
+  if (!item) return;
+  pushHistory();
+  item.locked = !item.locked;
+  renderBoard();
+  saveToLocalStorage();
+};
+document.getElementById("layerDeleteBtn").onclick = () => {
+  layerContextMenu.hidden = true;
+  const item = state.items.find((i) => i.id === layerContextTargetId);
+  if (!item) return;
+  pushHistory();
+  state.items = state.items.filter((i) => i.id !== item.id);
+  state.selectedIds.delete(item.id);
+  renderBoard();
+  saveToLocalStorage();
+};
 
 function renderLayers() {
   layersCountEl.textContent = state.items.length;
@@ -918,7 +1031,9 @@ function renderBoard() {
   boardDimensionsLabel.textContent = `${state.boardWidth} × ${state.boardHeight} cm`;
   applyTransform();
 
+  const svgKeep = document.getElementById("connectionsLayer");
   boardEl.innerHTML = "";
+  if (svgKeep) boardEl.appendChild(svgKeep);
   itemElements.clear();
   if (alignBar) alignBar.hidden = state.selectedIds.size < 2;
 
@@ -936,6 +1051,7 @@ function renderBoard() {
     el.style.height = `${item.h * BASE_PX_PER_CM}px`;
     el.style.backgroundColor = item.color;
     el.style.zIndex = item.z || 1;
+    el.style.transform = `rotate(${item.angle || 0}deg)`;
 
     const dynamicFont = Math.max(9, Math.min(28, Math.min(item.w, item.h) * BASE_PX_PER_CM * 0.16));
     el.style.fontSize = `${dynamicFont.toFixed(1)}px`;
@@ -976,11 +1092,18 @@ function renderBoard() {
     resizeHandle.title = "Boyutlandırmak için sürükle";
     el.appendChild(resizeHandle);
 
+    const rotateHandle = document.createElement("div");
+    rotateHandle.className = "rotate-handle";
+    rotateHandle.textContent = "↻";
+    rotateHandle.title = "Döndürmek için sürükle (Shift: 15° adım)";
+    el.appendChild(rotateHandle);
+
     boardEl.appendChild(el);
     itemElements.set(item.id, el);
   }
 
   renderLayers();
+  renderConnections();
 }
 
 // --- Öğe İşlemleri ---
@@ -1182,12 +1305,170 @@ function ungroupSelected() {
   showToast("Grup çözüldü.");
 }
 
-// --- Fare & Dokunmatik (Pointer Events) Etkileşimleri ---
+// --- Özel Öğe Oluşturma (Çiz & localStorage'a Kaydet) ---
+const customItemsGrid = document.getElementById("customItemsGrid");
+const customItemModal = document.getElementById("customItemModal");
+const customDrawCanvas = document.getElementById("customDrawCanvas");
+const customDrawCtx = customDrawCanvas.getContext("2d");
+const customDrawColor = document.getElementById("customDrawColor");
+const customDrawSize = document.getElementById("customDrawSize");
+
+function getCustomItems() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_ITEMS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomItems(list) {
+  try {
+    localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(list));
+  } catch {
+    showToast("Depolama alanı dolu!");
+  }
+}
+
+function renderCustomItemsPalette() {
+  if (!customItemsGrid) return;
+  const list = getCustomItems();
+  customItemsGrid.innerHTML = "";
+  if (list.length === 0) {
+    customItemsGrid.innerHTML = '<small style="grid-column:1/-1;color:var(--text-muted);font-size:11px;">Henüz özel çizim yok.</small>';
+    return;
+  }
+
+  for (const ci of list) {
+    const btn = document.createElement("button");
+    btn.className = "palette-btn custom-palette-item";
+    btn.title = `${ci.name} (${ci.w}×${ci.h} cm)`;
+
+    const img = document.createElement("img");
+    img.src = ci.drawing;
+
+    const title = document.createElement("span");
+    title.textContent = ci.name;
+    title.style.fontSize = "11px";
+
+    const del = document.createElement("span");
+    del.className = "custom-palette-del";
+    del.textContent = "✕";
+    del.title = "Özel öğeyi sil";
+    del.onclick = (e) => {
+      e.stopPropagation();
+      saveCustomItems(getCustomItems().filter((x) => x.id !== ci.id));
+      renderCustomItemsPalette();
+    };
+
+    btn.append(img, title, del);
+    btn.onclick = () => {
+      pushHistory();
+      const cw = Number(ci.w) || 20;
+      const ch = Number(ci.h) || 20;
+      const x = Math.max(0, Math.round((state.boardWidth - cw) / 2));
+      const y = Math.max(0, Math.round((state.boardHeight - ch) / 2));
+      const item = {
+        id: "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        type: "paper",
+        x,
+        y,
+        w: cw,
+        h: ch,
+        color: "transparent",
+        label: ci.name || "Özel",
+        text: "",
+        photo: null,
+        drawing: ci.drawing,
+        z: state.nextZ++,
+        locked: false,
+      };
+      state.items.push(item);
+      state.selectedIds = new Set([item.id]);
+      renderBoard();
+      saveToLocalStorage();
+    };
+    customItemsGrid.appendChild(btn);
+  }
+}
+
+let isCustomDrawing = false;
+customDrawCanvas.addEventListener("pointerdown", (e) => {
+  isCustomDrawing = true;
+  customDrawCtx.beginPath();
+  customDrawCtx.moveTo(e.offsetX, e.offsetY);
+});
+customDrawCanvas.addEventListener("pointermove", (e) => {
+  if (!isCustomDrawing) return;
+  customDrawCtx.strokeStyle = customDrawColor.value;
+  customDrawCtx.lineWidth = Number(customDrawSize.value);
+  customDrawCtx.lineCap = "round";
+  customDrawCtx.lineTo(e.offsetX, e.offsetY);
+  customDrawCtx.stroke();
+});
+window.addEventListener("pointerup", () => {
+  isCustomDrawing = false;
+});
+
+document.getElementById("openCustomItemModalBtn").onclick = () => {
+  customDrawCtx.clearRect(0, 0, customDrawCanvas.width, customDrawCanvas.height);
+  document.getElementById("customItemName").value = "";
+  customItemModal.hidden = false;
+};
+document.getElementById("closeCustomItemModalBtn").onclick = () => {
+  customItemModal.hidden = true;
+};
+document.getElementById("clearCustomDrawBtn").onclick = () => {
+  customDrawCtx.clearRect(0, 0, customDrawCanvas.width, customDrawCanvas.height);
+};
+document.getElementById("saveCustomItemBtn").onclick = () => {
+  const name = document.getElementById("customItemName").value.trim() || "Özel Şekil";
+  const w = Math.max(3, Number(document.getElementById("customItemW").value) || 20);
+  const h = Math.max(3, Number(document.getElementById("customItemH").value) || 20);
+  const drawing = customDrawCanvas.toDataURL("image/png");
+  const list = getCustomItems();
+  list.unshift({ id: "ci_" + Date.now(), name, w, h, drawing });
+  saveCustomItems(list);
+  renderCustomItemsPalette();
+  customItemModal.hidden = true;
+  showToast(`"${name}" özel öğelere kaydedildi!`);
+};
+
+// --- Fare & Dokunmatik (Pointer Events + Pinch-to-Zoom) ---
 let interaction = null;
+const activePointers = new Map();
+let pinchState = null;
+
+function getPinchMetrics() {
+  const pts = Array.from(activePointers.values());
+  const dx = pts[1].x - pts[0].x;
+  const dy = pts[1].y - pts[0].y;
+  return {
+    dist: Math.hypot(dx, dy),
+    cx: (pts[0].x + pts[1].x) / 2,
+    cy: (pts[0].y + pts[1].y) / 2,
+  };
+}
 
 canvasArea.addEventListener("pointerdown", (e) => {
   hideContextMenu();
   if (e.target.closest("#alignBar") || e.target.closest(".board-dimensions")) return;
+
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 2) {
+    interaction = null;
+    marqueeBox.hidden = true;
+    const m = getPinchMetrics();
+    pinchState = {
+      startDist: m.dist,
+      startZoom: state.zoom,
+      startPanX: state.panX,
+      startPanY: state.panY,
+      startCx: m.cx,
+      startCy: m.cy,
+    };
+    return;
+  }
 
   if (e.button === 1 || (e.button === 0 && spacePressed)) {
     e.preventDefault();
@@ -1202,6 +1483,49 @@ canvasArea.addEventListener("pointerdown", (e) => {
   }
 
   if (e.button !== 0) return;
+
+  // Sol Üst Döndürme Tutamacı
+  const rotateEl = e.target.closest(".rotate-handle");
+  if (rotateEl) {
+    const itemEl = rotateEl.closest(".board-item");
+    const item = state.items.find((i) => i.id === itemEl?.dataset.id);
+    if (item && !item.locked) {
+      const targets = getSelectedItems().filter((i) => !i.locked);
+      const list = targets.length > 0 ? targets : [item];
+      const minX = Math.min(...list.map((i) => i.x));
+      const maxX = Math.max(...list.map((i) => i.x + i.w));
+      const minY = Math.min(...list.map((i) => i.y));
+      const maxY = Math.max(...list.map((i) => i.y + i.h));
+      const groupCx = (minX + maxX) / 2;
+      const groupCy = (minY + maxY) / 2;
+
+      const boardRect = boardEl.getBoundingClientRect();
+      const scale = BASE_PX_PER_CM * state.zoom;
+      const screenCx = boardRect.left + groupCx * scale;
+      const screenCy = boardRect.top + groupCy * scale;
+      const startPointerAngle = (Math.atan2(e.clientY - screenCy, e.clientX - screenCx) * 180) / Math.PI;
+
+      const origStates = list.map((it) => ({
+        item: it,
+        cx: it.x + it.w / 2,
+        cy: it.y + it.h / 2,
+        angle: it.angle || 0,
+      }));
+
+      interaction = {
+        mode: "rotate",
+        groupCx,
+        groupCy,
+        screenCx,
+        screenCy,
+        startPointerAngle,
+        origStates,
+        preSnap: snapshot(),
+        moved: false,
+      };
+    }
+    return;
+  }
 
   // Köşe Resize Tutamacı
   const handleEl = e.target.closest(".resize-handle");
@@ -1226,6 +1550,21 @@ canvasArea.addEventListener("pointerdown", (e) => {
   const itemEl = e.target.closest(".board-item");
   if (itemEl) {
     const id = itemEl.dataset.id;
+    if (pendingConnectFromId) {
+      if (pendingConnectFromId !== id) {
+        pushHistory();
+        state.connections.push({
+          id: "conn_" + Date.now(),
+          fromId: pendingConnectFromId,
+          toId: id,
+        });
+        renderConnections();
+        saveToLocalStorage();
+        showToast("Öğeler bağlandı! (Silmek için çizgiye tıkla)");
+      }
+      pendingConnectFromId = null;
+      return;
+    }
     const clickedItem = state.items.find((i) => i.id === id);
     const groupIds = clickedItem?.groupId
       ? state.items.filter((i) => i.groupId === clickedItem.groupId).map((i) => i.id)
@@ -1283,12 +1622,54 @@ boardEl.addEventListener("dblclick", (e) => {
 });
 
 window.addEventListener("pointermove", (e) => {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  if (pinchState && activePointers.size === 2) {
+    const m = getPinchMetrics();
+    const rect = canvasArea.getBoundingClientRect();
+    const newZoom = Math.min(3, Math.max(0.25, pinchState.startZoom * (m.dist / Math.max(1, pinchState.startDist))));
+    const worldX = (pinchState.startCx - rect.left - pinchState.startPanX) / pinchState.startZoom;
+    const worldY = (pinchState.startCy - rect.top - pinchState.startPanY) / pinchState.startZoom;
+    state.zoom = Number(newZoom.toFixed(3));
+    state.panX = m.cx - rect.left - worldX * state.zoom;
+    state.panY = m.cy - rect.top - worldY * state.zoom;
+    applyTransform();
+    return;
+  }
   if (!interaction) return;
 
   if (interaction.mode === "pan") {
     state.panX = interaction.origPanX + (e.clientX - interaction.startX);
     state.panY = interaction.origPanY + (e.clientY - interaction.startY);
     applyTransform();
+    return;
+  }
+
+  if (interaction.mode === "rotate") {
+    interaction.moved = true;
+    const curAngle = (Math.atan2(e.clientY - interaction.screenCy, e.clientX - interaction.screenCx) * 180) / Math.PI;
+    let deltaDeg = curAngle - interaction.startPointerAngle;
+    if (e.shiftKey) {
+      deltaDeg = Math.round(deltaDeg / 15) * 15;
+    } else {
+      deltaDeg = Math.round(deltaDeg);
+    }
+    const rad = (deltaDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    for (const orig of interaction.origStates) {
+      const dx = orig.cx - interaction.groupCx;
+      const dy = orig.cy - interaction.groupCy;
+      const newCx = interaction.groupCx + dx * cos - dy * sin;
+      const newCy = interaction.groupCy + dx * sin + dy * cos;
+      orig.item.x = Number((newCx - orig.item.w / 2).toFixed(1));
+      orig.item.y = Number((newCy - orig.item.h / 2).toFixed(1));
+      orig.item.angle = (((orig.angle + deltaDeg) % 360) + 360) % 360;
+      if (!state.allowOutside) clampItem(orig.item);
+      syncItemRect(orig.item);
+    }
     return;
   }
 
@@ -1373,7 +1754,13 @@ window.addEventListener("pointermove", (e) => {
   }
 });
 
-function finishPointerInteraction() {
+function finishPointerInteraction(e) {
+  if (e && activePointers.has(e.pointerId)) {
+    activePointers.delete(e.pointerId);
+  }
+  if (activePointers.size < 2) {
+    pinchState = null;
+  }
   clearGuides();
   if (interaction?.mode === "drag" && interaction.moved) {
     pushHistory(interaction.preDragSnap);
@@ -1381,6 +1768,9 @@ function finishPointerInteraction() {
   if (interaction?.mode === "resize" && interaction.moved) {
     pushHistory(interaction.preSnap);
     renderLayers();
+  }
+  if (interaction?.mode === "rotate" && interaction.moved) {
+    pushHistory(interaction.preSnap);
   }
   if (interaction?.mode === "marquee") {
     marqueeBox.hidden = true;
@@ -1475,6 +1865,9 @@ contextMenu.addEventListener("click", (e) => {
     hiddenColorPicker.click();
   } else if (action === "toggle-lock") {
     toggleLockSelected();
+  } else if (action === "connect-item") {
+    pendingConnectFromId = item.id;
+    showToast("Şimdi bağlamak istediğin ikinci öğeye tıkla...");
   } else if (action === "group") {
     groupSelected();
   } else if (action === "ungroup") {
@@ -1705,6 +2098,7 @@ function getExportData() {
     theme: state.theme,
     nextZ: state.nextZ,
     items: state.items,
+    connections: state.connections,
     tasks: state.tasks,
   };
 }
@@ -1716,6 +2110,7 @@ function applyImportedData(data, shouldRender = true) {
   state.theme = data.theme || "cork";
   state.nextZ = Number(data.nextZ) || data.items.length + 1;
   state.items = data.items;
+  state.connections = Array.isArray(data.connections) ? data.connections : [];
   state.tasks = Array.isArray(data.tasks) ? data.tasks : [];
   state.selectedIds.clear();
   boardWidthInput.value = state.boardWidth;
@@ -1734,11 +2129,34 @@ function loadImageAsync(src) {
   });
 }
 
-async function exportBoardAsPng() {
+async function exportBoardAsPng(marginMode = "0") {
   const scale = 8; // 1 cm = 8 px (yüksek çözünürlük)
   const border = 16;
-  const cw = Math.round(state.boardWidth * scale + border * 2);
-  const ch = Math.round(state.boardHeight * scale + border * 2);
+
+  let minXCm = 0;
+  let minYCm = 0;
+  let maxXCm = state.boardWidth;
+  let maxYCm = state.boardHeight;
+
+  if (marginMode === "auto" && state.items.length > 0) {
+    minXCm = Math.min(0, ...state.items.map((i) => i.x - 5));
+    minYCm = Math.min(0, ...state.items.map((i) => i.y - 5));
+    maxXCm = Math.max(state.boardWidth, ...state.items.map((i) => i.x + i.w + 5));
+    maxYCm = Math.max(state.boardHeight, ...state.items.map((i) => i.y + i.h + 5));
+  } else {
+    const m = Number(marginMode) || 0;
+    minXCm = -m;
+    minYCm = -m;
+    maxXCm = state.boardWidth + m;
+    maxYCm = state.boardHeight + m;
+  }
+
+  const totalW = maxXCm - minXCm;
+  const totalH = maxYCm - minYCm;
+  const cw = Math.round(totalW * scale + border * 2);
+  const ch = Math.round(totalH * scale + border * 2);
+  const originX = border - minXCm * scale;
+  const originY = border - minYCm * scale;
 
   const canvas = document.createElement("canvas");
   canvas.width = cw;
@@ -1754,17 +2172,21 @@ async function exportBoardAsPng() {
   };
   const borderCol = state.theme === "white" ? "#94a3b8" : state.theme === "dark" ? "#0f172a" : "#78350f";
 
-  // Çerçeve ve zemin
-  ctx.fillStyle = borderCol;
+  // Dış arka plan
+  ctx.fillStyle = "#e2e8f0";
   ctx.fillRect(0, 0, cw, ch);
+
+  // Pano çerçeve ve zemini
+  ctx.fillStyle = borderCol;
+  ctx.fillRect(originX - border, originY - border, state.boardWidth * scale + border * 2, state.boardHeight * scale + border * 2);
   ctx.fillStyle = themeBg[state.theme] || "#d4a373";
-  ctx.fillRect(border, border, state.boardWidth * scale, state.boardHeight * scale);
+  ctx.fillRect(originX, originY, state.boardWidth * scale, state.boardHeight * scale);
 
   // Öğeleri z-index sırasıyla çiz
   const sorted = [...state.items].sort((a, b) => (a.z || 1) - (b.z || 1));
   for (const item of sorted) {
-    const x = border + item.x * scale;
-    const y = border + item.y * scale;
+    const x = originX + item.x * scale;
+    const y = originY + item.y * scale;
     const w = item.w * scale;
     const h = item.h * scale;
 
@@ -1789,6 +2211,11 @@ async function exportBoardAsPng() {
     };
 
     ctx.save();
+    if (item.angle) {
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.rotate((item.angle * Math.PI) / 180);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+    }
     if (traceShapePath()) {
       ctx.clip();
     }
@@ -1840,6 +2267,19 @@ async function exportBoardAsPng() {
     }
   }
 
+  // Bağlantı çizgilerini PNG'ye çiz
+  ctx.strokeStyle = "#2563eb";
+  ctx.lineWidth = 4;
+  for (const conn of state.connections) {
+    const a = state.items.find((i) => i.id === conn.fromId);
+    const b = state.items.find((i) => i.id === conn.toId);
+    if (!a || !b) continue;
+    ctx.beginPath();
+    ctx.moveTo(originX + (a.x + a.w / 2) * scale, originY + (a.y + a.h / 2) * scale);
+    ctx.lineTo(originX + (b.x + b.w / 2) * scale, originY + (b.y + b.h / 2) * scale);
+    ctx.stroke();
+  }
+
   const a = document.createElement("a");
   a.href = canvas.toDataURL("image/png");
   a.download = `${(state.projectName || "pano-plani").replace(/\s+/g, "-")}-${state.boardWidth}x${state.boardHeight}.png`;
@@ -1847,7 +2287,18 @@ async function exportBoardAsPng() {
   showToast("PNG görüntüsü indirildi!");
 }
 
-document.getElementById("exportPngBtn").onclick = exportBoardAsPng;
+const exportPngModal = document.getElementById("exportPngModal");
+document.getElementById("exportPngBtn").onclick = () => {
+  exportPngModal.hidden = false;
+};
+document.getElementById("closeExportPngModalBtn").onclick = () => {
+  exportPngModal.hidden = true;
+};
+document.getElementById("confirmExportPngBtn").onclick = () => {
+  const mode = document.getElementById("pngMarginMode").value;
+  exportPngModal.hidden = true;
+  exportBoardAsPng(mode);
+};
 
 // --- Görev Dağılımı / To-Do List Modülü ---
 function syncTasksFromBoard() {
@@ -2070,7 +2521,7 @@ async function decompressString(encoded) {
   return await new Response(stream).text();
 }
 
-function toCompactPayload() {
+function toCompactPayload(opts = {}) {
   let skippedPhotos = false;
   const items = state.items.map((it) => {
     if (it.photo) skippedPhotos = true;
@@ -2082,23 +2533,25 @@ function toCompactPayload() {
       h: it.h,
     };
     if (it.color && it.color !== "#ffffff") obj.c = it.color;
-    if (it.label) obj.l = it.label;
-    if (it.text) obj.tx = it.text;
-    if (it.drawing) obj.d = it.drawing;
+    if (!opts.skipTexts && it.label) obj.l = it.label;
+    if (!opts.skipTexts && it.text) obj.tx = it.text;
+    if (!opts.skipDrawings && it.drawing) obj.d = it.drawing;
     if (it.z && it.z !== 1) obj.z = it.z;
     if (it.locked) obj.lk = 1;
+    if (it.angle) obj.a = it.angle;
     return obj;
   });
-  return {
-    skippedPhotos,
-    data: {
-      w: state.boardWidth,
-      h: state.boardHeight,
-      th: state.theme,
-      nz: state.nextZ,
-      it: items,
-    },
+  const payload = {
+    w: state.boardWidth,
+    h: state.boardHeight,
+    th: state.theme,
+    nz: state.nextZ,
+    it: items,
   };
+  if (!opts.skipTasks && state.tasks.length > 0) {
+    payload.tk = state.tasks;
+  }
+  return { skippedPhotos, data: payload };
 }
 
 function fromCompactPayload(d) {
@@ -2107,6 +2560,7 @@ function fromCompactPayload(d) {
     boardHeight: d.h,
     theme: d.th,
     nextZ: d.nz,
+    tasks: Array.isArray(d.tk) ? d.tk : [],
     items: (d.it || []).map((it, idx) => ({
       id: "item_" + Date.now() + "_" + idx,
       type: it.t || "paper",
@@ -2121,27 +2575,65 @@ function fromCompactPayload(d) {
       drawing: it.d || null,
       z: it.z || 1,
       locked: Boolean(it.lk),
+      angle: it.a || 0,
     })),
   };
 }
 
-document.getElementById("shareLinkBtn").onclick = async () => {
-  const { skippedPhotos, data } = toCompactPayload();
+const shareLinkModal = document.getElementById("shareLinkModal");
+const shareSkipDrawings = document.getElementById("shareSkipDrawings");
+const shareSkipTexts = document.getElementById("shareSkipTexts");
+const shareSkipTasks = document.getElementById("shareSkipTasks");
+const shareLinkSizeInfo = document.getElementById("shareLinkSizeInfo");
+
+async function buildShareUrl() {
+  const opts = {
+    skipDrawings: shareSkipDrawings.checked,
+    skipTexts: shareSkipTexts.checked,
+    skipTasks: shareSkipTasks.checked,
+  };
+  const { skippedPhotos, data } = toCompactPayload(opts);
   const encoded = await compressString(JSON.stringify(data));
   const prefix = typeof CompressionStream !== "undefined" ? "#z=" : "#data=";
-  const url = `${location.origin}${location.pathname}${prefix}${encoded}`;
+  return {
+    skippedPhotos,
+    url: `${location.origin}${location.pathname}${prefix}${encoded}`,
+  };
+}
 
+async function updateShareLinkPreview() {
+  const { url } = await buildShareUrl();
+  const len = url.length;
+  const tag = len < 800 ? "Çok Kısa" : len < 2500 ? "Orta" : len < 32000 ? "Uzun" : "Limit Aşıldı (JSON kullan)";
+  shareLinkSizeInfo.textContent = `Tahmini link uzunluğu: ${len} karakter (${tag})`;
+}
+
+[shareSkipDrawings, shareSkipTexts, shareSkipTasks].forEach((cb) => {
+  cb.addEventListener("change", updateShareLinkPreview);
+});
+
+document.getElementById("shareLinkBtn").onclick = () => {
+  shareLinkModal.hidden = false;
+  updateShareLinkPreview();
+};
+
+document.getElementById("closeShareLinkModalBtn").onclick = () => {
+  shareLinkModal.hidden = true;
+};
+
+document.getElementById("confirmShareLinkBtn").onclick = async () => {
+  const { skippedPhotos, url } = await buildShareUrl();
   if (url.length > 32000) {
-    showToast("Pano link için çok büyük (çizimler nedeniyle). Lütfen '💾 JSON' indirip paylaş!");
+    showToast("Link çok uzun! Seçeneklerden çizimleri kapat veya JSON indir.");
     return;
   }
-
   try {
     await navigator.clipboard.writeText(url);
+    shareLinkModal.hidden = true;
     showToast(
       skippedPhotos
-        ? "Kısa link kopyalandı! (Fotoğraflar hariç tutuldu; fotoğraflı yedek için JSON kullan)"
-        : "Kısa paylaşım linki panoya kopyalandı!"
+        ? "Kısa link kopyalandı! (Fotoğraflar hariç tutuldu)"
+        : "Paylaşım linki panoya kopyalandı!"
     );
   } catch {
     showToast("Tarayıcı panoya erişemedi, JSON indirerek paylaşabilirsin.");
@@ -2244,6 +2736,23 @@ function bindEvents() {
     }
     renderBoard();
   });
+
+  const shareMenuBtn = document.getElementById("shareMenuBtn");
+  const shareDropdown = document.getElementById("shareDropdown");
+  if (shareMenuBtn && shareDropdown) {
+    shareMenuBtn.onclick = (e) => {
+      e.stopPropagation();
+      shareDropdown.hidden = !shareDropdown.hidden;
+    };
+    window.addEventListener("click", (e) => {
+      if (!e.target.closest(".share-dropdown-wrap")) {
+        shareDropdown.hidden = true;
+      }
+    });
+    shareDropdown.addEventListener("click", () => {
+      shareDropdown.hidden = true;
+    });
+  }
 
   darkModeBtn.onclick = toggleDarkMode;
   if (homeDarkModeBtn) homeDarkModeBtn.onclick = toggleDarkMode;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PanoTasarım — Okul Panosu Planlayıcı</title>
+  <title>Mermileyen Pano — Okul Panosu Planlayıcı</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -12,8 +12,7 @@
     <!-- Sol Sabit Navigasyon -->
     <aside class="canva-sidebar">
       <div class="canva-brand">
-        <span class="brand-icon">📌</span>
-        <span class="brand-name">PanoTasarım</span>
+        <span class="brand-name">Mermileyen Pano</span>
       </div>
 
       <button id="openCreateModalBtn" class="btn btn-primary canva-create-btn">
@@ -21,22 +20,22 @@
       </button>
 
       <nav class="canva-nav">
-        <button class="canva-nav-item active" data-home-view="home">🏠 Ana Sayfa</button>
+        <button class="canva-nav-item active" data-home-view="home">Ana Sayfa</button>
         <button class="canva-nav-item" data-home-view="projects">
-          📁 Projeler <span class="nav-badge" id="projectsCountBadge">0</span>
+          Projeler <span class="nav-badge" id="projectsCountBadge">0</span>
         </button>
-        <button class="canva-nav-item" data-home-view="templates">🎨 Şablonlar</button>
+        <button class="canva-nav-item" data-home-view="templates">Şablonlar</button>
         <button class="canva-nav-item" data-home-view="trash">
-          🗑️ Çöp Kutusu <span class="nav-badge" id="trashCountBadge">0</span>
+          Çöp Kutusu <span class="nav-badge" id="trashCountBadge">0</span>
         </button>
       </nav>
 
       <div class="canva-sidebar-footer">
         <label class="btn btn-secondary full-width">
-          📂 JSON'dan Aç
+          JSON'dan Aç
           <input type="file" id="homeImportJsonInput" accept=".json,application/json" hidden />
         </label>
-        <button id="homeDarkModeBtn" class="btn btn-secondary full-width">🌙 Görünüm</button>
+        <button id="homeDarkModeBtn" class="btn btn-secondary full-width">Karanlık Mod</button>
       </div>
     </aside>
 
@@ -44,10 +43,9 @@
     <div class="canva-main">
       <header class="canva-topbar">
         <div class="canva-search-wrap">
-          <span>🔍</span>
           <input type="text" id="homeSearchInput" placeholder="Projelerinde veya şablonlarda ara..." />
         </div>
-        <button id="emptyTrashBtn" class="btn btn-danger" hidden>🗑️ Çöp Kutusunu Boşalt</button>
+        <button id="emptyTrashBtn" class="btn btn-danger" hidden>Çöp Kutusunu Boşalt</button>
       </header>
 
       <div class="canva-content">
@@ -56,22 +54,22 @@
           <h1>Ne tasarlamak istersiniz?</h1>
           <div class="canva-quick-row">
             <button class="canva-quick-btn" data-quick-w="120" data-quick-h="90" data-quick-name="Küçük Sınıf Panosu">
-              <span class="quick-circle" style="background:#e0f2fe;color:#0284c7;">📐</span>
+              <span class="quick-circle" style="background:#e0f2fe;color:#0284c7;">S</span>
               <strong>Küçük Pano</strong>
               <small>120 × 90 cm</small>
             </button>
             <button class="canva-quick-btn" data-quick-w="150" data-quick-h="100" data-quick-name="Standart Okul Panosu">
-              <span class="quick-circle" style="background:#dbeafe;color:#2563eb;">📌</span>
+              <span class="quick-circle" style="background:#dbeafe;color:#2563eb;">M</span>
               <strong>Standart Pano</strong>
               <small>150 × 100 cm</small>
             </button>
             <button class="canva-quick-btn" data-quick-w="200" data-quick-h="120" data-quick-name="Büyük Koridor Panosu">
-              <span class="quick-circle" style="background:#dcfce7;color:#16a34a;">🖼️</span>
+              <span class="quick-circle" style="background:#dcfce7;color:#16a34a;">L</span>
               <strong>Büyük Pano</strong>
               <small>200 × 120 cm</small>
             </button>
             <button class="canva-quick-btn" id="quickCustomSizeBtn">
-              <span class="quick-circle" style="background:#f3e8ff;color:#9333ea;">➕</span>
+              <span class="quick-circle" style="background:#f3e8ff;color:#9333ea;">+</span>
               <strong>Özel Boyut</strong>
               <small>En × Boy (cm)</small>
             </button>
@@ -99,12 +97,12 @@
   <header class="topbar">
     <div class="brand">
       <button id="mobileSidebarBtn" class="btn btn-secondary mobile-only-btn" title="Öğeler Paneli">☰ Öğeler</button>
-      <button id="backHomeBtn" class="btn btn-secondary" title="Ana Menüye Dön">🏠 <span class="hide-sm">Ana Menü</span></button>
+      <button id="backHomeBtn" class="btn btn-secondary" title="Ana Menüye Dön">← <span class="hide-sm">Ana Menü</span></button>
       <input type="text" id="activeProjectNameInput" class="project-name-input" value="Adsız Pano" title="Proje adını düzenle" />
     </div>
 
     <div class="topbar-actions">
-      <button id="mobileLayersBtn" class="btn btn-secondary mobile-only-btn" title="Katmanlar">📚 Katmanlar</button>
+      <button id="mobileLayersBtn" class="btn btn-secondary mobile-only-btn" title="Katmanlar">Katmanlar</button>
       <label class="toggle-label" title="Öğeleri 1 cm ızgaraya ve diğer öğelere hizala">
         <input type="checkbox" id="snapToggle" checked />
         <span>Izgara &amp; Hizalama</span>
@@ -122,19 +120,27 @@
         <button id="fitScreenBtn" title="Ekrana Sığdır">⛶</button>
       </div>
 
-      <button id="undoBtn" class="btn btn-secondary" title="Geri Al (Ctrl+Z)">↩️</button>
-      <button id="redoBtn" class="btn btn-secondary" title="İleri Al (Ctrl+Y)">↪️</button>
-      <button id="darkModeBtn" class="btn btn-secondary" title="Karanlık / Aydınlık Mod">🌙</button>
+      <button id="undoBtn" class="btn btn-secondary" title="Geri Al (Ctrl+Z)">Geri Al</button>
+      <button id="redoBtn" class="btn btn-secondary" title="İleri Al (Ctrl+Y)">İleri Al</button>
+      <button id="darkModeBtn" class="btn btn-secondary" title="Karanlık / Aydınlık Mod">Tema</button>
 
-      <button id="shareLinkBtn" class="btn btn-primary" title="Panoyu link olarak kopyala">🔗 Link Paylaş</button>
-      <button id="tasksModalBtn" class="btn btn-secondary" title="Panoyu Görev Dağılımı / To-Do Listesine Çevir">✅ Görevler</button>
-      <button id="exportPngBtn" class="btn btn-secondary" title="Panoyu PNG resim olarak indir">🖼️ PNG</button>
-      <button id="exportJsonBtn" class="btn btn-secondary" title="JSON olarak indir">💾 JSON</button>
-      <label class="btn btn-secondary" title="JSON dosyası yükle">
-        📂 Yükle
-        <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
-      </label>
-      <button id="clearBoardBtn" class="btn btn-danger" title="Panoyu temizle">🗑️</button>
+      <button id="tasksModalBtn" class="btn btn-secondary" title="Panoyu Görev Dağılımı / To-Do Listesine Çevir">Görevler</button>
+
+      <div class="share-dropdown-wrap">
+        <button id="shareMenuBtn" class="btn btn-primary">Paylaş / Dışa Aktar ▾</button>
+        <div class="share-dropdown" id="shareDropdown" hidden>
+          <button id="shareLinkBtn">Linki Kopyala (Kısa URL)</button>
+          <button id="exportPngBtn">PNG Resim Olarak İndir</button>
+          <hr />
+          <button id="exportJsonBtn">JSON Yedek İndir</button>
+          <label class="dropdown-file-label">
+            JSON Dosyası Yükle
+            <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
+          </label>
+        </div>
+      </div>
+
+      <button id="clearBoardBtn" class="btn btn-danger" title="Panoyu temizle">Temizle</button>
     </div>
   </header>
 
@@ -243,6 +249,16 @@
         <button id="addCustomBtn" class="btn btn-primary full-width">+ Özel Öğe Ekle</button>
       </section>
 
+      <section class="panel-section">
+        <div class="custom-items-header">
+          <h3>Çizimden Öğe Oluştur</h3>
+          <button id="openCustomItemModalBtn" class="btn btn-secondary btn-xs">+ Çiz</button>
+        </div>
+        <div class="palette-grid" id="customItemsGrid">
+          <!-- Kayıtlı özel öğeler buraya gelecek -->
+        </div>
+      </section>
+
       <section class="panel-section info-box">
         <strong>Kısayollar &amp; Kontroller:</strong>
         <ul>
@@ -275,6 +291,7 @@
       </div>
       <div class="stage" id="stage">
         <div class="board theme-cork" id="board">
+          <svg class="connections-layer" id="connectionsLayer"></svg>
           <!-- Öğeler ve hizalama kılavuzları buraya eklenecek -->
         </div>
       </div>
@@ -293,6 +310,61 @@
     </aside>
   </div>
 
+  <!-- Katman Sağ Tık Menüsü -->
+  <div class="context-menu" id="layerContextMenu" hidden>
+    <button id="layerFindBtn">Panoda Bul</button>
+    <button id="layerBringFrontBtn">Öne Getir</button>
+    <button id="layerToggleLockBtn">Kilitle / Aç</button>
+    <hr />
+    <button id="layerDeleteBtn" class="danger">Sil</button>
+  </div>
+
+  <!-- PNG Çıktı Ayarları Modalı -->
+  <div class="modal-backdrop" id="exportPngModal" hidden>
+    <div class="modal">
+      <h3>PNG Çıktı Ayarları</h3>
+      <p class="modal-desc">Pano dışındaki öğelerin de görünmesi için kenar payı seçebilirsin.</p>
+      <label class="modal-label">
+        Pano Dışı Alan
+        <select id="pngMarginMode">
+          <option value="0">Sadece Pano (0 cm)</option>
+          <option value="25">Pano + 25 cm Kenar Payı</option>
+          <option value="50">Pano + 50 cm Kenar Payı</option>
+          <option value="auto">Tüm Öğeleri Kapsa (Otomatik)</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeExportPngModalBtn">İptal</button>
+        <button class="btn btn-primary" id="confirmExportPngBtn">PNG İndir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Link Paylaşım Ayarları Modalı -->
+  <div class="modal-backdrop" id="shareLinkModal" hidden>
+    <div class="modal">
+      <h3>Link Paylaşım Ayarları</h3>
+      <p class="modal-desc">Linki daha kısa tutmak için istemediğin verileri hariç tutabilirsin (fotoğraflar her zaman hariçtir).</p>
+      <label class="toggle-label">
+        <input type="checkbox" id="shareSkipDrawings" />
+        <span>Çizimleri dahil etme (linki ciddi oranda kısaltır)</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="shareSkipTexts" />
+        <span>Yazıları ve etiketleri dahil etme</span>
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="shareSkipTasks" />
+        <span>Görev listesini dahil etme</span>
+      </label>
+      <div class="modal-desc" id="shareLinkSizeInfo">Tahmini uzunluk: hesaplanıyor...</div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeShareLinkModalBtn">İptal</button>
+        <button class="btn btn-primary" id="confirmShareLinkBtn">Linki Oluştur ve Kopyala</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Sağ Tık Menüsü -->
   <div class="context-menu" id="contextMenu" hidden>
     <button data-action="edit-text" class="single-only">✏️ Yazı / Başlık Ekle</button>
@@ -301,6 +373,7 @@
     <button data-action="change-color">🎨 Renk Değiştir</button>
     <hr />
     <button data-action="toggle-lock">🔒 Kilitle / Kilidi Aç (L)</button>
+    <button data-action="connect-item" class="single-only">Başka Öğeye Bağla</button>
     <button data-action="group">📦 Grupla (Ctrl+G)</button>
     <button data-action="ungroup">📂 Grubu Çöz (Ctrl+Shift+G)</button>
     <button data-action="rotate">🔄 90° Döndür (R)</button>
@@ -346,6 +419,30 @@
   </div>
 
   </div><!-- /editorScreen -->
+
+  <!-- Özel Öğe Çizim Modalı -->
+  <div class="modal-backdrop" id="customItemModal" hidden>
+    <div class="modal modal-draw">
+      <h3>Özel Öğe Çiz &amp; Kaydet</h3>
+      <div class="input-row">
+        <label>Öğe Adı<input type="text" id="customItemName" placeholder="Örn: Güneş, Çerçeve..." /></label>
+        <label>En (cm)<input type="number" id="customItemW" value="20" min="3" max="200" /></label>
+        <label>Boy (cm)<input type="number" id="customItemH" value="20" min="3" max="200" /></label>
+      </div>
+      <div class="draw-toolbar">
+        <label>Renk: <input type="color" id="customDrawColor" value="#2563eb" /></label>
+        <label>Kalınlık: <input type="range" id="customDrawSize" min="2" max="24" value="6" /></label>
+        <button class="btn btn-secondary" id="clearCustomDrawBtn">Temizle</button>
+      </div>
+      <div class="draw-canvas-wrap">
+        <canvas id="customDrawCanvas" width="380" height="280"></canvas>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeCustomItemModalBtn">İptal</button>
+        <button class="btn btn-primary" id="saveCustomItemBtn">Kaydet ve Palete Ekle</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Yeni Tasarım Oluştur Modalı -->
   <div class="modal-backdrop" id="createProjectModal" hidden>
